@@ -1,0 +1,193 @@
+---
+title: "Día 2: Control de Versiones (Git), Tablas, Visualización e IA"
+subtitle: "Taller Introductorio de R y Git aplicado a Salud Pública"
+output:
+  html_notebook:
+    toc: true
+    toc_float: true
+    theme: flatly
+editor_options: 
+  markdown: 
+    wrap: 72
+---
+
+## Bloque 5: Repaso y Flujo de Trabajo con Git
+
+Antes de programar hoy:
+
+1\. Abre la pestaña **Git** en el panel superior derecho de RStudio.
+
+2\. Haz clic en **Pull** (flecha azul hacia abajo) para traer los
+últimos cambios del repositorio.
+
+3\. Recuerda: nunca subas bases de datos reales de pacientes a GitHub
+(el archivo `.gitignore` nos protege automáticamente).
+
+```{r cargar-datos, message=FALSE, warning=FALSE}
+library(tidyverse)
+library(janitor)
+library(lubridate)
+
+# Cargar datos limpios del Día 1 y base del brote de Oswego
+respiratorio_limpio <- readRDS("data/respiratorio_limpio.rds")
+oswego <- read_csv("data/brote_gastroenteritis_oswego.csv")
+```
+
+------------------------------------------------------------------------
+
+## Bloque 6: Tablas Epidemiológicas con `janitor::tabyl()`
+
+El paquete `janitor` permite construir tablas de frecuencia y
+contingencia con porcentajes por fila o columna en pocas líneas, listas
+para exportar a Excel.
+
+### 6.1 Tabla univariada y bivariada (Vigilancia Respiratoria)
+
+```{r tablas-janitor}
+# Tabla univariada por grupo de edad
+respiratorio_limpio |>
+  tabyl(grupo_edad) |>
+  adorn_pct_formatting(digits = 1)
+
+# Tabla cruzada: Diagnóstico vs. Hospitalización (porcentajes por fila)
+tabla_hosp <- respiratorio_limpio |>
+  tabyl(diagnostico, hospitalizado) |>
+  adorn_totals(where = c("row", "col")) |>
+  adorn_percentages(denominator = "row") |>
+  adorn_pct_formatting(digits = 1) |>
+  adorn_ns(position = "front")
+
+tabla_hosp
+```
+
+### 6.2 Investigación de Brote: Tasa de Ataque por Exposición (`oswego`)
+
+En epidemiología de campo, evaluamos qué alimento se asocia con enfermar
+comparando la tasa de ataque en expuestos vs. no expuestos.
+
+```{r tasa-ataque}
+# Tasa de ataque según consumo de helado de vainilla
+oswego |>
+  tabyl(helado_vainilla, enfermo) |>
+  adorn_totals("col") |>
+  adorn_percentages("row") |>
+  adorn_pct_formatting(digits = 1) |>
+  adorn_ns(position = "front")
+
+# Comparar con ensalada de papa
+oswego |>
+  tabyl(ensalada_papa, enfermo) |>
+  adorn_totals("col") |>
+  adorn_percentages("row") |>
+  adorn_pct_formatting(digits = 1) |>
+  adorn_ns(position = "front")
+```
+
+### Exportar tabla a CSV / Excel
+
+```{r exportar-tabla}
+write_csv(tabla_hosp, "outputs/Tabla1_Hospitalizacion_Diagnostico.csv")
+```
+
+------------------------------------------------------------------------
+
+## Bloque 7: Visualización Epidemiológica con `ggplot2`
+
+Todo gráfico en `ggplot2` se construye sumando **capas** con el signo
+`+`: 1. **Datos** (`data`) 2. **Estética**
+(`aes(x = ..., y = ..., fill = ...)`) 3. **Geometría** (`geom_bar()`,
+`geom_histogram()`, `geom_boxplot()`) 4. **Etiquetas y Tema** (`labs()`,
+`theme_minimal()`)
+
+### 7.1 Gráfico de Barras por Diagnóstico y Comuna
+
+```{r grafico-barras}
+g1 <- respiratorio_limpio |>
+  ggplot(aes(x = diagnostico, fill = hospitalizado)) +
+  geom_bar(position = "dodge") +
+  scale_fill_manual(
+    values = c("No" = "#2B5C8F", "Si" = "#D95F02"),
+    name = "¿Hospitalizado?"
+  ) +
+  labs(
+    title = "Casos Respiratorios Notificados según Diagnóstico y Hospitalización",
+    subtitle = "Muestra de vigilancia comunal (n = 149)",
+    x = "Diagnóstico clínico",
+    y = "Número de casos",
+    caption = "Fuente: Taller de R en Salud Pública"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(plot.title = element_text(face = "bold"))
+
+g1
+```
+
+### 7.2 Curva Epidémica por Semana Epidemiológica
+
+```{r curva-epidemica}
+g2 <- respiratorio_limpio |>
+  ggplot(aes(x = semana_epi)) +
+  geom_bar(fill = "#008080", color = "white") +
+  scale_x_date(date_breaks = "2 weeks", date_labels = "%d %b") +
+  labs(
+    title = "Curva Epidémica de Consultas Respiratorias",
+    x = "Semana epidemiológica",
+    y = "Casos semanales"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+g2
+```
+
+### 7.3 Boxplot de Edad según Diagnóstico
+
+```{r boxplot-edad}
+g3 <- respiratorio_limpio |>
+  ggplot(aes(x = diagnostico, y = edad, fill = diagnostico)) +
+  geom_boxplot(alpha = 0.75) +
+  labs(
+    title = "Distribución de Edad según Agente Etiológico",
+    x = "Diagnóstico",
+    y = "Edad (años)"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "none")
+
+g3
+```
+
+### Guardar gráficos en alta resolución (`ggsave`)
+
+```{r guardar-graficos}
+ggsave("outputs/Fig1_Barras_Diagnostico.png", plot = g1, width = 8, height = 5, dpi = 300)
+ggsave("outputs/Fig2_Curva_Epidemica.png", plot = g2, width = 8, height = 5, dpi = 300)
+```
+
+------------------------------------------------------------------------
+
+## Bloque 8: Uso Crítico de Inteligencia Artificial en Salud Pública
+
+### Reglas de oro al usar IA (ChatGPT, Claude, Gemini):
+
+1.  **Privacidad primero:** Jamás pegues filas con nombres, RUT,
+    direcciones o datos sensibles de pacientes en un chat público.
+    Describe solo la estructura (`glimpse()` o nombres de columnas).
+2.  **Contexto claro:** Indica qué paquetes estás usando (`tidyverse`,
+    `janitor`, `ggplot2`).
+3.  **Verificación humana:** La IA puede inventar funciones o
+    argumentos. Siempre ejecuta el código en RStudio y comprueba que los
+    números tengan sentido epidemiológico.
+
+### Ejemplo de Prompt Efectivo para Copiar y Probar:
+
+> *"Estoy trabajando en R con los paquetes `tidyverse` y `janitor`.
+> Tengo un data frame llamado `oswego` con las columnas `agua_pozo`
+> ('Si'/'No') y `enfermo` ('Si'/'No'). Escribe un código corto usando
+> `tabyl()` para calcular la tasa de ataque en expuestos y no expuestos
+> con porcentajes por fila y totales."*
+
+```{r prueba-ia}
+# Espacio para probar y validar el código sugerido por tu asistente de IA:
+
+```

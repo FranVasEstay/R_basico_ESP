@@ -1,0 +1,181 @@
+---
+title: "Día 1: Fundamentos de R, Exploración y Manipulación Epidemiológica"
+subtitle: "Taller Introductorio de R y Git aplicado a Salud Pública"
+output:
+  html_notebook:
+    toc: true
+    toc_float: true
+    theme: flatly
+editor_options: 
+  markdown: 
+    wrap: sentence
+---
+
+## Bienvenida a R Notebook
+
+Este archivo es un **R Notebook (`.Rmd`)**.
+Combina texto explicativo con bloques de código ejecutable (*chunks*).
+
+- Para ejecutar un bloque completo, haz clic en el botón verde **Play (▶)** en la esquina superior derecha del bloque gris, o presiona `Ctrl + Shift + Enter` (`Cmd + Shift + Enter` en Mac).
+- Los resultados aparecen inmediatamente debajo de cada bloque.
+
+------------------------------------------------------------------------
+
+## Bloque 1: Entorno y Reproducibilidad
+
+Primero verificamos que estemos trabajando dentro del proyecto `taller_r_salud_publica.Rproj`.
+Si abriste el proyecto correctamente, `getwd()` mostrará la ruta de la carpeta raíz del repositorio sin necesidad de usar `setwd()`.
+
+```{r setup, message=FALSE, warning=FALSE}
+# Verificar directorio de trabajo
+getwd()
+setwd("~/CLASES Y AYUDANTÍAS/Taller R básico/R_basico_ESP")
+
+# Cargar librerías esenciales del taller
+library(tidyverse)  # Incluye dplyr, ggplot2, readr, tidyr, etc.
+library(readxl)     # Lectura de archivos Excel (.xlsx)
+library(janitor)    # Limpieza de nombres y tablas de frecuencia
+library(outbreaks)  # Bases epidemiológicas reales listas para usar
+library(lubridate)  # Manejo sencillo de fechas
+```
+
+------------------------------------------------------------------------
+
+## Bloque 2: Lógica de R (Objetos, Vectores y Equivalencias)
+
+A diferencia de Excel (donde modificas directamente una celda) o Stata (donde tienes una sola base activa en memoria), en R guardamos información en **objetos** usando la flecha de asignación `<-` (atajo: `Alt + -`).
+
+```{r objetos-vectores}
+# 1. Crear objetos simples
+casos_semana1 <- 14
+casos_semana2 <- 28
+total_casos <- casos_semana1 + casos_semana2
+total_casos
+
+# 2. Crear vectores (listas de valores del mismo tipo)
+comunas <- c("Cerrillos", "Maipú", "Estación Central", "Pudahuel")
+casos   <- c(18, 54, 31, 27)
+poblacion <- c(88956, 578605, 206792, 253139)
+
+# 3. Combinar vectores en una tabla (tibble / data.frame)
+tabla_comunas <- tibble(
+  comuna = comunas,
+  casos = casos,
+  poblacion = poblacion
+)
+
+tabla_comunas
+```
+
+------------------------------------------------------------------------
+
+## Bloque 3: Importación y Exploración de Datos
+
+Trabajaremos con tres fuentes distintas para practicar interoperabilidad real:
+
+1\. Un archivo `.csv` de un brote clásico de gastroenteritis (`brote_gastroenteritis_oswego.csv`).
+
+2\. Un archivo Excel `.xlsx` de vigilancia respiratoria (`vigilancia_respiratoria_chile.xlsx`).
+
+3\. Una base epidemiológica integrada en el paquete `outbreaks` (`ebola_sierraleone_2014`).
+
+```{r importar-explorar}
+setwd("~/CLASES Y AYUDANTÍAS/Taller R básico/R_basico_ESP")
+# 1. Importar desde CSV
+oswego <- read_csv("data/brote_gastroenteritis_oswego.csv")
+
+# 2. Importar desde Excel
+respiratorio <- read_excel("data/vigilancia_respiratoria_chile.xlsx")
+
+# 3. Cargar base desde el paquete outbreaks
+ebola <- ebola_sierraleone_2014
+
+# Explorar estructura, tipos de variables y dimensiones
+glimpse(oswego)
+glimpse(respiratorio)
+glimpse(ebola)
+```
+
+### Diagnóstico rápido de valores perdidos (`NA`) y categorías
+
+```{r diagnostico}
+# Resumen estadístico general
+summary(respiratorio)
+
+# Contar frecuencia de diagnósticos y valores perdidos
+respiratorio |>
+  count(diagnostico, sort = TRUE)
+```
+
+------------------------------------------------------------------------
+
+## Bloque 4: Manipulación de Datos con `dplyr` y el Pipe (`|>`)
+
+El operador tubería `|>` (atajo: `Ctrl + Shift + M`) se lee como **"y luego..."**.
+Permite encadenar acciones paso a paso.
+
+Los **5 verbos esenciales** de `dplyr`: 1. `select()`: elegir columnas.
+2. `filter()`: filtrar filas según una condición lógica (`==`, `!=`, `>`, `<`, `%in%`, `is.na()`).
+3. `mutate()`: crear o modificar columnas.
+4. `case_when()`: recodificar variables por tramos o categorías.
+5. `group_by()` + `summarise()`: resumir datos por grupos.
+
+```{r dplyr-verbos}
+# Flujo completo de limpieza sobre la base respiratoria
+respiratorio_limpio <- respiratorio |>
+  # 1. Normalizar nombres de columnas por seguridad
+  clean_names() |>
+  # 2. Eliminar registros sin edad registrada
+  filter(!is.na(edad)) |>
+  # 3. Crear grupo etario y semana epidemiológica
+  mutate(
+    fecha_consulta = as_date(fecha_consulta),
+    semana_epi = floor_date(fecha_consulta, unit = "week", week_start = 1),
+    grupo_edad = case_when(
+      edad < 5              ~ "0-4 años",
+      edad >= 5 & edad < 18  ~ "5-17 años",
+      edad >= 18 & edad < 60 ~ "18-59 años",
+      edad >= 60            ~ "60 y más años"
+    ),
+    grupo_edad = factor(grupo_edad, levels = c("0-4 años", "5-17 años", "18-59 años", "60 y más años"))
+  )
+
+glimpse(respiratorio_limpio)
+```
+
+### Cálculo de indicadores por grupo (`group_by` + `summarise`)
+
+```{r resumen-grupos}
+# Resumen de casos y porcentaje de hospitalización por diagnóstico
+resumen_diagnostico <- respiratorio_limpio |>
+  group_by(diagnostico) |>
+  summarise(
+    total_casos = n(),
+    edad_mediana = median(edad),
+    hospitalizados = sum(hospitalizado == "Si"),
+    pct_hosp = round((hospitalizados / total_casos) * 100, 1)
+  ) |>
+  arrange(desc(total_casos))
+
+resumen_diagnostico
+```
+
+### Ejercicio Práctico
+
+Usando la base `ebola` (`ebola_sierraleone_2014`):
+
+1\. Filtra solo los casos que tienen desenlace conocido (`!is.na(status)`).
+
+2\. Agrupa por `district` (distrito) y calcula el total de casos (`n()`) y la edad promedio (`mean(age, na.rm = TRUE)`).
+
+3\. Ordena de mayor a menor número de casos.
+
+```{r ejercicio-dia1}
+# Escribe tu código aquí:
+```
+
+### Guardar datos limpios para el Día 2
+
+```{r guardar-checkpoint}
+saveRDS(respiratorio_limpio, "data/respiratorio_limpio.rds")
+```

@@ -1,0 +1,20 @@
+# Historial y archivos temporales de R
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+
+# Seguridad y Privacidad de Datos en Salud Pública
+# Evita subir bases de datos reales o sensibles por accidente
+data/*.csv
+data/*.xlsx
+data/*.xls
+data/*.dta
+data/*.sav
+data/*.rds
+!data/README.md
+!data/poblacion_comunal_ref.csv
+
+# Archivos del sistema operativo
+.DS_Store
+Thumbs.db
