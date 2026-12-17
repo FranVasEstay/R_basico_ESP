@@ -29,8 +29,7 @@ Si abriste el proyecto correctamente, `getwd()` mostrará la ruta de la carpeta 
 ```{r setup, message=FALSE, warning=FALSE}
 # Verificar directorio de trabajo
 getwd()
-setwd("~/CLASES Y AYUDANTÍAS/Taller R básico/R_basico_ESP")
-
+setwd("~/Fran/R_basico_ESP")
 # Cargar librerías esenciales del taller
 library(tidyverse)  # Incluye dplyr, ggplot2, readr, tidyr, etc.
 library(readxl)     # Lectura de archivos Excel (.xlsx)
@@ -71,17 +70,14 @@ tabla_comunas
 
 ## Bloque 3: Importación y Exploración de Datos
 
-Trabajaremos con tres fuentes distintas para practicar interoperabilidad real:
-
-1\. Un archivo `.csv` de un brote clásico de gastroenteritis (`brote_gastroenteritis_oswego.csv`).
-
-2\. Un archivo Excel `.xlsx` de vigilancia respiratoria (`vigilancia_respiratoria_chile.xlsx`).
-
-3\. Una base epidemiológica integrada en el paquete `outbreaks` (`ebola_sierraleone_2014`).
+Trabajaremos con tres fuentes distintas para practicar interoperabilidad real:\
+1. Un archivo `.csv` de un brote clásico de gastroenteritis (`brote_gastroenteritis_oswego.csv`).\
+2. Un archivo Excel `.xlsx` de vigilancia respiratoria (`vigilancia_respiratoria_chile.xlsx`).\
+3. Una base epidemiológica integrada en el paquete `outbreaks` (`ebola_sierraleone_2014`).
 
 ```{r importar-explorar}
-setwd("~/CLASES Y AYUDANTÍAS/Taller R básico/R_basico_ESP")
-# 1. Importar desde CSV
+setwd("~/Fran/R_basico_ESP")
+# 1. Importar desde CSV (ruta relativa dentro del proyecto)
 oswego <- read_csv("data/brote_gastroenteritis_oswego.csv")
 
 # 2. Importar desde Excel
@@ -114,10 +110,15 @@ respiratorio |>
 El operador tubería `|>` (atajo: `Ctrl + Shift + M`) se lee como **"y luego..."**.
 Permite encadenar acciones paso a paso.
 
-Los **5 verbos esenciales** de `dplyr`: 1. `select()`: elegir columnas.
+Los **5 verbos esenciales** de `dplyr`: \
+1. `select()`: elegir columnas.
+\
 2. `filter()`: filtrar filas según una condición lógica (`==`, `!=`, `>`, `<`, `%in%`, `is.na()`).
+\
 3. `mutate()`: crear o modificar columnas.
+\
 4. `case_when()`: recodificar variables por tramos o categorías.
+\
 5. `group_by()` + `summarise()`: resumir datos por grupos.
 
 ```{r dplyr-verbos}
@@ -129,8 +130,8 @@ respiratorio_limpio <- respiratorio |>
   filter(!is.na(edad)) |>
   # 3. Crear grupo etario y semana epidemiológica
   mutate(
-    fecha_consulta = as_date(fecha_consulta),
-    semana_epi = floor_date(fecha_consulta, unit = "week", week_start = 1),
+    fecha_consulta = as_date(fecha_consulta), # Formato de fecha
+    semana_epi = floor_date(fecha_consulta, unit = "week", week_start = 1), #Formato de semana
     grupo_edad = case_when(
       edad < 5              ~ "0-4 años",
       edad >= 5 & edad < 18  ~ "5-17 años",
@@ -160,22 +161,40 @@ resumen_diagnostico <- respiratorio_limpio |>
 resumen_diagnostico
 ```
 
-### Ejercicio Práctico
+### Ejercicio Práctico Día 1 
 
-Usando la base `ebola` (`ebola_sierraleone_2014`):
-
-1\. Filtra solo los casos que tienen desenlace conocido (`!is.na(status)`).
-
-2\. Agrupa por `district` (distrito) y calcula el total de casos (`n()`) y la edad promedio (`mean(age, na.rm = TRUE)`).
-
-3\. Ordena de mayor a menor número de casos.
+Usando la base `ebola` (`ebola_sierraleone_2014`): \
+1. Filtra solo los casos que tienen desenlace conocido (`!is.na(status)`).
+\
+2. Agrupa por `district` (distrito) y calcula el total de casos (`n()`) y la edad promedio (`mean(age, na.rm = TRUE)`).
+\
+3. Ordena de mayor a menor número de casos.
 
 ```{r ejercicio-dia1}
 # Escribe tu código aquí:
+resumen_ebola<- ebola |>
+  filter(!is.na(status)) |>
+  group_by(district) |>
+  summarise(
+    total_casos = n(),
+    edad_prom = mean(age, na.rm =T)
+  ) |>
+  arrange(desc(total_casos))
+resumen_ebola
 ```
 
 ### Guardar datos limpios para el Día 2
 
 ```{r guardar-checkpoint}
-saveRDS(respiratorio_limpio, "data/respiratorio_limpio.rds")
+setwd("~/Fran/R_basico_ESP")
+saveRDS(respiratorio_limpio, "data/respiratorio_limpio.rds") #Guardar base de datos
+dir.create("tablas") #creo carpeta tablas
+# Guardar tabla en .csv
+library(readr)
+write_csv(resumen_ebola, "tablas/resumen_ebola.csv")
+
+# Excel
+library(writexl)
+
+write_xlsx(resumen_ebola, "tablas/resumen_ebola.xlsx")
 ```

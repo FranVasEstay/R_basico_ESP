@@ -13,7 +13,7 @@ output:
 Este cuaderno **R Markdown / R Notebook (`.Rmd`)** está organizado en los 5 bloques prácticos de la jornada, alineados con *The Epidemiologist R Handbook* (incluyendo la lógica de transición desde Excel/Stata/SPSS a R).
 
 | Horario | Bloque | Enfoque Práctico |
-| :--- | :--- | :--- |
+|:---|:---|:---|
 | **09:00 – 09:45** | **1. Data Management** | Limpieza, nombres, fechas, recodificación y cruce de tablas |
 | **09:45 – 10:30** | **2. Analysis** | Tablas epidemiológicas (`tabyl`), tasas de ataque y resumen por grupos |
 | **10:30 – 10:45** | *Pausa* | *15 minutos* |
@@ -28,7 +28,7 @@ library(janitor)    # clean_names() y tabyl()
 library(lubridate)  # Fechas y semanas epidemiológicas
 ```
 
----
+------------------------------------------------------------------------
 
 ## 1. Data Management (09:00 – 09:45 hrs)
 
@@ -45,11 +45,8 @@ glimpse(oswego_raw)
 ```
 
 ### Ejercicio 1: Limpieza y creación de variables epidemiológicas
-Sobre `respiratorio_raw`:
-1. Normaliza los nombres de columnas con `clean_names()`.
-2. Filtra registros con `edad` válida (`!is.na(edad)`).
-3. Convierte `fecha_consulta` a fecha y crea `semana_epi` con `floor_date(..., unit = "week", week_start = 1)`.
-4. Crea la variable `grupo_edad` con `case_when()` (`0-4 años`, `5-17 años`, `18-59 años`, `60+ años`).
+
+Sobre `respiratorio_raw`: 1. Normaliza los nombres de columnas con `clean_names()`. 2. Filtra registros con `edad` válida (`!is.na(edad)`). 3. Convierte `fecha_consulta` a fecha y crea `semana_epi` con `floor_date(..., unit = "week", week_start = 1)`. 4. Crea la variable `grupo_edad` con `case_when()` (`0-4 años`, `5-17 años`, `18-59 años`, `60+ años`).
 
 ```{r ejercicio-1-data-management}
 # Completa el código y presiona Play (▶):
@@ -74,15 +71,16 @@ respiratorio_clean <- respiratorio_raw |>
 glimpse(respiratorio_clean)
 ```
 
----
+------------------------------------------------------------------------
 
 ## 2. Analysis (09:45 – 10:30 hrs)
 
 Pasamos de la tabla dinámica de Excel o `tab` de Stata a tablas reproducibles en R usando `janitor::tabyl()` y `dplyr::summarise()`.
 
 ### Ejercicio 2A: Vigilancia respiratoria por diagnóstico y hospitalización
-1. Genera una tabla cruzada entre `diagnostico` y `hospitalizado` con porcentajes por fila, totales y recuentos absolutos (`adorn_ns`).
-2. Calcula además la mediana de edad por `diagnostico` usando `group_by()` + `summarise()`.
+
+1.  Genera una tabla cruzada entre `diagnostico` y `hospitalizado` con porcentajes por fila, totales y recuentos absolutos (`adorn_ns`).
+2.  Calcula además la mediana de edad por `diagnostico` usando `group_by()` + `summarise()`.
 
 ```{r ejercicio-2a-analysis}
 tabla_hosp <- respiratorio_clean |>
@@ -107,6 +105,7 @@ resumen_edad
 ```
 
 ### Ejercicio 2B: Investigación de brote (Tasas de ataque en Oswego)
+
 Compara la tasa de ataque (`enfermo == "Si"`) entre quienes consumieron y no consumieron `helado_vainilla` y `agua_pozo`.
 
 ```{r ejercicio-2b-oswego}
@@ -123,13 +122,14 @@ oswego_raw |>
 
 ```
 
----
+------------------------------------------------------------------------
 
 ## 3. Data Visualization (10:45 – 11:30 hrs)
 
 En `ggplot2` todo gráfico sigue la fórmula: **Datos + Estética (`aes`) + Geometría (`geom_*`) + Etiquetas/Tema**.
 
 ### Ejercicio 3A: Curva epidémica semanal
+
 Grafica la cantidad de consultas por `semana_epi` y guarda la figura en `outputs/Fig_Curva_Epidemica.png`.
 
 ```{r ejercicio-3a-curva}
@@ -153,6 +153,7 @@ g_curva
 ```
 
 ### Ejercicio 3B: Barras proporcionales por exposición (`oswego`)
+
 Crea un gráfico de barras con `position = "fill"` comparando `agua_pozo` (eje X) según `enfermo` (`fill = enfermo`).
 
 ```{r ejercicio-3b-barras}
@@ -170,13 +171,14 @@ oswego_raw |>
   theme_minimal(base_size = 12)
 ```
 
----
+------------------------------------------------------------------------
 
 ## 4. Reports & Dashboards (11:30 – 12:15 hrs)
 
 La gran fortaleza de R Markdown (`.Rmd`) y Quarto (`.qmd`) en Salud Pública es que **integran código, texto, tablas y gráficos en un solo documento reproducible**. Si llegan datos nuevos la próxima semana, solo vuelves a hacer *Knit / Render*.
 
 ### Ejercicio 4: Mini boletín epidemiológico con texto dinámico
+
 Ejecuta este bloque para generar automáticamente un párrafo de resumen con los indicadores actualizados de `respiratorio_clean`.
 
 ```{r ejercicio-4-reporte}
@@ -207,16 +209,18 @@ write_csv(tabla_hosp, "outputs/Tabla_Resumen_Boletin.csv")
 
 > **Tip para Dashboards:** Con este mismo código puedes dar el salto a **`flexdashboard`** o **`Quarto Dashboards`** (sin necesidad de programar una web desde cero) y **`Shiny`** para tableros interactivos.
 
----
+------------------------------------------------------------------------
 
 ## 5. Uso Crítico de IA en Salud Pública (12:15 – 13:00 hrs)
 
 ### Reglas de oro antes de preguntar a una IA (ChatGPT, Claude, Gemini):
-1. **Privacidad primero:** Jamás subas filas reales con nombres, RUT, direcciones o diagnósticos identificables. Comparte solo nombres de columnas o `glimpse()`.
-2. **Contexto explícito:** Indica los paquetes que usas (`tidyverse`, `janitor`, `ggplot2`, `lubridate`).
-3. **Verificación humana:** Todo código generado por IA debe ejecutarse y validarse epidemiológicamente.
+
+1.  **Privacidad primero:** Jamás subas filas reales con nombres, RUT, direcciones o diagnósticos identificables. Comparte solo nombres de columnas o `glimpse()`.
+2.  **Contexto explícito:** Indica los paquetes que usas (`tidyverse`, `janitor`, `ggplot2`, `lubridate`).
+3.  **Verificación humana:** Todo código generado por IA debe ejecutarse y validarse epidemiológicamente.
 
 ### Ejercicio 5: Prueba y validación de un Prompt Seguro
+
 Copia este prompt en tu asistente de IA, pega el código que te entregue en el bloque de abajo y verifica que funcione sin errores:
 
 > *"Trabajo en R con `tidyverse` y `janitor`. Tengo un data frame llamado `respiratorio_clean` con las columnas `comuna`, `diagnostico` y `hospitalizado` ('Si'/'No'). Escribe un código corto para filtrar solo 'Influenza A' y 'VRS', hacer una tabla cruzada entre `comuna` y `diagnostico` con porcentajes por fila y totales, y un gráfico de barras apiladas."*
