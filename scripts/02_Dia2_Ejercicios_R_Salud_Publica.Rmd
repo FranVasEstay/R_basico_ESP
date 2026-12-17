@@ -1,0 +1,228 @@
+---
+title: "Sección 2: Data Management, Analysis, Data Visualization, Reports & Dashboards + Uso de IA"
+subtitle: "Ejercicios Prácticos en R · Clase 2 (09:00 a 13:00 hrs)"
+output:
+  html_notebook:
+    toc: true
+    toc_float: true
+    theme: flatly
+---
+
+## Bienvenida a la Sección 2 (09:00 – 13:00 hrs)
+
+Este cuaderno **R Markdown / R Notebook (`.Rmd`)** está organizado en los 5 bloques prácticos de la jornada, alineados con *The Epidemiologist R Handbook* (incluyendo la lógica de transición desde Excel/Stata/SPSS a R).
+
+| Horario | Bloque | Enfoque Práctico |
+| :--- | :--- | :--- |
+| **09:00 – 09:45** | **1. Data Management** | Limpieza, nombres, fechas, recodificación y cruce de tablas |
+| **09:45 – 10:30** | **2. Analysis** | Tablas epidemiológicas (`tabyl`), tasas de ataque y resumen por grupos |
+| **10:30 – 10:45** | *Pausa* | *15 minutos* |
+| **10:45 – 11:30** | **3. Data Visualization** | Barras, curvas epidémicas y boxplots con `ggplot2` |
+| **11:30 – 12:15** | **4. Reports & Dashboards** | Texto dinámico en R Markdown / Quarto y exportación |
+| **12:15 – 13:00** | **5. Uso Crítico de IA** | Prompts seguros, depuración de código y validación |
+
+```{r setup, message=FALSE, warning=FALSE}
+library(tidyverse)  # dplyr, ggplot2, readr, tidyr, etc.
+library(readxl)     # Lectura de archivos Excel (.xlsx)
+library(janitor)    # clean_names() y tabyl()
+library(lubridate)  # Fechas y semanas epidemiológicas
+```
+
+---
+
+## 1. Data Management (09:00 – 09:45 hrs)
+
+En R no modificamos el archivo original: importamos, encadenamos transformaciones con `|>` (*pipe*) y guardamos un objeto limpio.
+
+```{r cargar-bases, message=FALSE, warning=FALSE}
+# Cargar las bases autocontenidas del repositorio (carpeta data/)
+respiratorio_raw <- read_excel("data/vigilancia_respiratoria_chile.xlsx")
+oswego_raw       <- read_csv("data/brote_gastroenteritis_oswego.csv")
+
+# Inspección rápida (equivalente a describe / codebook en Stata)
+glimpse(respiratorio_raw)
+glimpse(oswego_raw)
+```
+
+### Ejercicio 1: Limpieza y creación de variables epidemiológicas
+Sobre `respiratorio_raw`:
+1. Normaliza los nombres de columnas con `clean_names()`.
+2. Filtra registros con `edad` válida (`!is.na(edad)`).
+3. Convierte `fecha_consulta` a fecha y crea `semana_epi` con `floor_date(..., unit = "week", week_start = 1)`.
+4. Crea la variable `grupo_edad` con `case_when()` (`0-4 años`, `5-17 años`, `18-59 años`, `60+ años`).
+
+```{r ejercicio-1-data-management}
+# Completa el código y presiona Play (▶):
+respiratorio_clean <- respiratorio_raw |>
+  clean_names() |>
+  filter(!is.na(edad)) |>
+  mutate(
+    fecha_consulta = as_date(fecha_consulta),
+    semana_epi = floor_date(fecha_consulta, unit = "week", week_start = 1),
+    grupo_edad = case_when(
+      edad < 5              ~ "0-4 años",
+      edad >= 5 & edad < 18  ~ "5-17 años",
+      edad >= 18 & edad < 60 ~ "18-59 años",
+      edad >= 60            ~ "60+ años"
+    ),
+    grupo_edad = factor(
+      grupo_edad,
+      levels = c("0-4 años", "5-17 años", "18-59 años", "60+ años")
+    )
+  )
+
+glimpse(respiratorio_clean)
+```
+
+---
+
+## 2. Analysis (09:45 – 10:30 hrs)
+
+Pasamos de la tabla dinámica de Excel o `tab` de Stata a tablas reproducibles en R usando `janitor::tabyl()` y `dplyr::summarise()`.
+
+### Ejercicio 2A: Vigilancia respiratoria por diagnóstico y hospitalización
+1. Genera una tabla cruzada entre `diagnostico` y `hospitalizado` con porcentajes por fila, totales y recuentos absolutos (`adorn_ns`).
+2. Calcula además la mediana de edad por `diagnostico` usando `group_by()` + `summarise()`.
+
+```{r ejercicio-2a-analysis}
+tabla_hosp <- respiratorio_clean |>
+  tabyl(diagnostico, hospitalizado) |>
+  adorn_totals(where = c("row", "col")) |>
+  adorn_percentages(denominator = "row") |>
+  adorn_pct_formatting(digits = 1) |>
+  adorn_ns(position = "front")
+
+tabla_hosp
+
+resumen_edad <- respiratorio_clean |>
+  group_by(diagnostico) |>
+  summarise(
+    casos = n(),
+    edad_mediana = median(edad),
+    pct_hosp = round(mean(hospitalizado == "Si") * 100, 1)
+  ) |>
+  arrange(desc(casos))
+
+resumen_edad
+```
+
+### Ejercicio 2B: Investigación de brote (Tasas de ataque en Oswego)
+Compara la tasa de ataque (`enfermo == "Si"`) entre quienes consumieron y no consumieron `helado_vainilla` y `agua_pozo`.
+
+```{r ejercicio-2b-oswego}
+# Completa para agua_pozo:
+oswego_raw |>
+  tabyl(helado_vainilla, enfermo) |>
+  adorn_totals("col") |>
+  adorn_percentages("row") |>
+  adorn_pct_formatting(digits = 1) |>
+  adorn_ns(position = "front")
+
+# Tu turno: repite el código cambiando a agua_pozo
+
+
+```
+
+---
+
+## 3. Data Visualization (10:45 – 11:30 hrs)
+
+En `ggplot2` todo gráfico sigue la fórmula: **Datos + Estética (`aes`) + Geometría (`geom_*`) + Etiquetas/Tema**.
+
+### Ejercicio 3A: Curva epidémica semanal
+Grafica la cantidad de consultas por `semana_epi` y guarda la figura en `outputs/Fig_Curva_Epidemica.png`.
+
+```{r ejercicio-3a-curva}
+g_curva <- respiratorio_clean |>
+  ggplot(aes(x = semana_epi)) +
+  geom_bar(fill = "#0F4C5C", color = "white") +
+  scale_x_date(date_breaks = "2 weeks", date_labels = "%d %b") +
+  labs(
+    title = "Curva Epidémica de Consultas Respiratorias",
+    x = "Semana epidemiológica",
+    y = "Número de casos",
+    caption = "Fuente: Taller de R en Salud Pública"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+g_curva
+
+# Exportar en alta resolución:
+# ggsave("outputs/Fig_Curva_Epidemica.png", plot = g_curva, width = 8, height = 5, dpi = 300)
+```
+
+### Ejercicio 3B: Barras proporcionales por exposición (`oswego`)
+Crea un gráfico de barras con `position = "fill"` comparando `agua_pozo` (eje X) según `enfermo` (`fill = enfermo`).
+
+```{r ejercicio-3b-barras}
+# Escribe o completa tu gráfico aquí:
+oswego_raw |>
+  ggplot(aes(x = agua_pozo, fill = enfermo)) +
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = scales::percent) +
+  scale_fill_manual(values = c("No" = "#2B7A78", "Si" = "#D95F02")) +
+  labs(
+    title = "Proporción de Casos según Consumo de Agua de Pozo",
+    x = "¿Consumió agua de pozo?",
+    y = "Porcentaje"
+  ) +
+  theme_minimal(base_size = 12)
+```
+
+---
+
+## 4. Reports & Dashboards (11:30 – 12:15 hrs)
+
+La gran fortaleza de R Markdown (`.Rmd`) y Quarto (`.qmd`) en Salud Pública es que **integran código, texto, tablas y gráficos en un solo documento reproducible**. Si llegan datos nuevos la próxima semana, solo vuelves a hacer *Knit / Render*.
+
+### Ejercicio 4: Mini boletín epidemiológico con texto dinámico
+Ejecuta este bloque para generar automáticamente un párrafo de resumen con los indicadores actualizados de `respiratorio_clean`.
+
+```{r ejercicio-4-reporte}
+total_casos <- nrow(respiratorio_clean)
+total_hosp  <- sum(respiratorio_clean$hospitalizado == "Si")
+pct_hosp    <- round((total_hosp / total_casos) * 100, 1)
+
+top_diag <- respiratorio_clean |>
+  count(diagnostico, sort = TRUE) |>
+  slice(1)
+
+cat(
+  paste0(
+    "BOLETÍN EPIDEMIOLÓGICO AUTOMATIZADO
+",
+    "Total de notificaciones válidas: ", total_casos, " casos.
+",
+    "Hospitalizaciones registradas: ", total_hosp, " (", pct_hosp, "%).
+",
+    "Diagnóstico predominante: ", top_diag$diagnostico, " (n = ", top_diag$n, ").
+"
+  )
+)
+
+# Guardar tabla resumen para Word/Excel/Dashboard:
+write_csv(tabla_hosp, "outputs/Tabla_Resumen_Boletin.csv")
+```
+
+> **Tip para Dashboards:** Con este mismo código puedes dar el salto a **`flexdashboard`** o **`Quarto Dashboards`** (sin necesidad de programar una web desde cero) y **`Shiny`** para tableros interactivos.
+
+---
+
+## 5. Uso Crítico de IA en Salud Pública (12:15 – 13:00 hrs)
+
+### Reglas de oro antes de preguntar a una IA (ChatGPT, Claude, Gemini):
+1. **Privacidad primero:** Jamás subas filas reales con nombres, RUT, direcciones o diagnósticos identificables. Comparte solo nombres de columnas o `glimpse()`.
+2. **Contexto explícito:** Indica los paquetes que usas (`tidyverse`, `janitor`, `ggplot2`, `lubridate`).
+3. **Verificación humana:** Todo código generado por IA debe ejecutarse y validarse epidemiológicamente.
+
+### Ejercicio 5: Prueba y validación de un Prompt Seguro
+Copia este prompt en tu asistente de IA, pega el código que te entregue en el bloque de abajo y verifica que funcione sin errores:
+
+> *"Trabajo en R con `tidyverse` y `janitor`. Tengo un data frame llamado `respiratorio_clean` con las columnas `comuna`, `diagnostico` y `hospitalizado` ('Si'/'No'). Escribe un código corto para filtrar solo 'Influenza A' y 'VRS', hacer una tabla cruzada entre `comuna` y `diagnostico` con porcentajes por fila y totales, y un gráfico de barras apiladas."*
+
+```{r ejercicio-5-ia}
+# Pega aquí el código sugerido por la IA, ejecútalo y verifica el resultado:
+
+
+```
